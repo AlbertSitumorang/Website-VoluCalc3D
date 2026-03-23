@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VoluCalc 3D - Kalkulator Volume Benda Nyata</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: #0f172a; color: #f8fafc; min-height: 100vh; overflow-y: auto; }
+        header { padding: 1.5rem; background: #1e293b; border-bottom: 3px solid #38bdf8; text-align: center; }
+        main { display: flex; flex-wrap: wrap; min-height: calc(100vh - 100px); }
+        
+        #control-panel {
+            width: 420px; background: #1e293b; padding: 1.5rem; 
+            border-right: 1px solid #334155; display: flex; flex-direction: column; gap: 1.2rem;
+        }
+
+        h2 { font-size: 0.85rem; color: #38bdf8; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #334155; padding-bottom: 5px; margin-top: 10px; }
+        .input-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        label { font-size: 0.75rem; color: #94a3b8; font-weight: bold; }
+        input, textarea { padding: 0.7rem; background: #0f172a; border: 1px solid #475569; color: #38bdf8; border-radius: 8px; outline: none; transition: 0.3s; }
+        input:focus, textarea:focus { border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2); }
+        
+        .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .btn-preset { 
+            padding: 10px; font-size: 0.75rem; background: #334155; color: #cbd5e1; 
+            border: 1px solid #475569; cursor: pointer; border-radius: 6px; transition: 0.2s;
+            text-align: center;
+        }
+        .btn-preset:hover { background: #38bdf8; color: #0f172a; font-weight: bold; }
+
+        .action-btns { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+        button.primary { padding: 1rem; background: #38bdf8; color: #0f172a; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.2s; }
+        button.primary:hover { background: #7dd3fc; transform: translateY(-2px); }
+        button.secondary { padding: 1rem; background: #10b981; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; }
+        button.download-html { padding: 0.8rem; background: #6366f1; color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 0.8rem; }
+        
+        #canvas-container { 
+            flex: 1; min-width: 600px; background-color: #0b1120; 
+            display: flex; flex-direction: column; align-items: center; padding: 20px; gap: 20px;
+        }
+        
+        #export-area { 
+            position: relative; background: #0f172a; border: 2px solid #334155; 
+            border-radius: 12px; padding: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        
+        #step-panel {
+            width: 750px; background: #1e293b; border: 1px solid #38bdf8;
+            border-radius: 12px; padding: 20px; margin-bottom: 20px;
+        }
+
+        .math-box {
+            background: #0f172a; padding: 15px; border-radius: 8px;
+            font-family: 'Courier New', monospace; font-size: 0.9rem;
+            border-left: 4px solid #38bdf8; margin-top: 10px; color: #e2e8f0;
+            line-height: 1.6;
+        }
+
+        /* STYLES FITUR KRITIK SARAN TERLIHAT */
+        #feedback-section {
+            background: #1e293b; padding: 1rem; border-radius: 8px; border: 1px solid #334155; margin-top: 10px;
+        }
+        .feedback-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+        #feedback-list {
+            max-height: 200px; overflow-y: auto; margin-top: 10px; 
+            border-top: 1px solid #334155; padding-top: 10px;
+        }
+        .feedback-item { 
+            background: #0f172a; padding: 10px; border-radius: 6px; 
+            margin-bottom: 8px; border-left: 3px solid #38bdf8;
+            animation: fadeIn 0.3s ease-in;
+        }
+        .feedback-date { font-size: 0.65rem; color: #64748b; margin-bottom: 4px; }
+        .feedback-msg { font-size: 0.8rem; color: #cbd5e1; line-height: 1.4; }
+        
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .btn-clear { background: transparent; border: 1px solid #ef4444; color: #ef4444; padding: 4px 8px; border-radius: 4px; font-size: 0.65rem; cursor: pointer; }
+        .btn-clear:hover { background: #ef4444; color: white; }
+
+        canvas { display: block; border-radius: 4px; cursor: crosshair; }
+        .helper-text { font-size: 0.7rem; color: #64748b; font-style: italic; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 style="font-size: 1.8rem; letter-spacing: 2px;">VoluCalc 3D</h1>
+    <p style="font-size: 0.9rem; color: #94a3b8;">Alat Bantu Hitung Kapasitas Volume Benda Putar</p>
+</header>
+
+<main>
+    <section id="control-panel">
+        <h2>1. Pilih Bentuk Dasar</h2>
+        <div class="preset-grid">
+            <button class="btn-preset" onclick="setPreset('3', 0, 15)">Tabung / Botol</button>
+            <button class="btn-preset" onclick="setPreset('Math.sqrt(x) + 2', 0, 10)">Gelas Melengkung</button>
+            <button class="btn-preset" onclick="setPreset('Math.pow(x, 2)/10 + 3', 0, 8)">Mangkuk</button>
+            <button class="btn-preset" onclick="setPreset('0.4*x + 1', 0, 12)">Vas (Konis)</button>
+            <button class="btn-preset" onclick="setPreset('Math.sqrt(25 - Math.pow(x-5, 2))', 0, 10)">Setengah Bola</button>
+            <button class="btn-preset" onclick="setPreset('Math.sin(x/2) + 4', 0, 12)">Guci Seni</button>
+        </div>
+
+        <h2>2. Analisis Foto Objek</h2>
+        <div class="input-group">
+            <label>Unggah Foto Benda (Samping)</label>
+            <input type="file" id="image-loader" accept="image/*">
+            <p class="helper-text">*Foto tampak samping membantu akurasi garis.</p>
+        </div>
+
+        <h2>3. Pengaturan Ukuran (cm)</h2>
+        <div class="input-group">
+            <label>Tinggi Benda (Rentang a ke b)</label>
+            <div style="display:flex; gap:5px;">
+                <input type="number" id="lower-bound" value="0" style="width:50%" oninput="draw()" title="Batas Bawah">
+                <input type="number" id="upper-bound" value="10" style="width:50%" oninput="draw()" title="Batas Atas">
+            </div>
+            <label>Fungsi Kelengkungan Jari-jari</label>
+            <input type="text" id="function-input" value="Math.sqrt(x) + 2" oninput="draw()">
+            <p class="helper-text">Sesuaikan rumus agar garis biru mengikuti kontur foto.</p>
+        </div>
+
+        <div class="action-btns">
+            <button class="primary" onclick="draw()">PROSES HITUNG VOLUME</button>
+            <button class="secondary" onclick="exportLaporan()">SIMPAN HASIL (PNG)</button>
+            <button class="download-html" onclick="saveFullProject()">SIMPAN APLIKASI (HTML)</button>
+        </div>
+
+        <h2>4. Kritik & Saran Masyarakat</h2>
+        <section id="feedback-section">
+            <div class="input-group">
+                <textarea id="feedback-text" rows="2" placeholder="Tuliskan masukan pengguna di sini..."></textarea>
+                <button class="primary" style="padding: 0.6rem; margin-top: 5px; font-size: 0.8rem;" onclick="submitFeedback()">Kirim Masukan Baru</button>
+            </div>
+            
+            <div class="feedback-header" style="margin-top: 15px;">
+                <label style="color:#38bdf8">Riwayat Masukan:</label>
+                <button class="btn-clear" onclick="clearFeedback()">Hapus Semua</button>
+            </div>
+            
+            <div id="feedback-list">
+                </div>
+        </section>
+    </section>
+
+    <section id="canvas-container">
+        <div id="export-area">
+            <canvas id="mainCanvas" width="750" height="450"></canvas>
+        </div>
+
+        <div id="step-panel">
+            <h2 style="margin-bottom:10px;">Hasil Analisis Matematis:</h2>
+            <div id="math-steps" class="math-box">
+                Pilih atau masukkan data untuk melihat perhitungan...
+            </div>
+        </div>
+    </section>
+</main>
+
+<script>
+    const canvas = document.getElementById('mainCanvas');
+    const ctx = canvas.getContext('2d');
+    const imageLoader = document.getElementById('image-loader');
+    let img = new Image();
+
+    const PADDING = 60;
+    const Y_SCALE_FACTOR = 10; 
+
+    function setPreset(fungsi, a, b) {
+        document.getElementById('function-input').value = fungsi;
+        document.getElementById('lower-bound').value = a;
+        document.getElementById('upper-bound').value = b;
+        draw();
+    }
+
+    imageLoader.addEventListener('change', function(e) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+            img.src = ev.target.result;
+            img.onload = () => draw();
+        };
+        if(e.target.files[0]) reader.readAsDataURL(e.target.files[0]);
+    });
+
+    function draw() {
+        const cw = canvas.width;
+        const ch = canvas.height;
+        const p = PADDING;
+        
+        ctx.clearRect(0, 0, cw, ch);
+
+        if (img.src) {
+            ctx.globalAlpha = 0.35;
+            ctx.drawImage(img, p, p, cw - 2*p, ch - 2*p);
+            ctx.globalAlpha = 1.0;
+        }
+
+        const a = parseFloat(document.getElementById('lower-bound').value) || 0;
+        const b = parseFloat(document.getElementById('upper-bound').value) || 10;
+        const fInput = document.getElementById('function-input').value;
+
+        try {
+            const f = new Function('x', `return ${fInput}`);
+            const n = 2500; 
+            const dx = (b - a) / n;
+            let sumSq = 0;
+            for(let i=0; i<n; i++) {
+                let x = a + i*dx;
+                let val = f(x);
+                sumSq += Math.pow(val, 2) * dx;
+            }
+            const volumeTotal = Math.PI * sumSq;
+
+            renderGrid(ctx, cw, ch, p, a, b, Y_SCALE_FACTOR);
+
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            for(let i=0; i<=100; i++) {
+                let xVal = a + (i/100)*(b-a);
+                let yVal = f(xVal);
+                let px = p + (i/100)*(cw-2*p);
+                let py = (ch-p) - (yVal/Y_SCALE_FACTOR)*(ch-2*p);
+                if(i===0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            ctx.lineTo(cw-p, ch-p); 
+            ctx.lineTo(p, ch-p);
+            ctx.fillStyle = "rgba(56, 189, 248, 0.2)";
+            ctx.fill();
+
+            updateMathSteps(fInput, a, b, sumSq, volumeTotal);
+        } catch(e) {
+            document.getElementById('math-steps').innerHTML = "Kesalahan: Mohon periksa kembali rumus matematikanya.";
+        }
+    }
+
+    function renderGrid(ctx, cw, ch, p, a, b, yMax) {
+        ctx.setLineDash([5, 5]);
+        ctx.strokeStyle = "#334155";
+        ctx.font = "10px Arial";
+        ctx.fillStyle = "#94a3b8";
+
+        for(let i=0; i<=10; i++) {
+            let x = p + (i/10)*(cw-2*p);
+            ctx.beginPath();
+            ctx.moveTo(x, p); ctx.lineTo(x, ch-p);
+            ctx.stroke();
+            let labelX = (a + (i/10)*(b-a)).toFixed(1);
+            ctx.fillText(labelX, x-10, ch-p+20);
+        }
+
+        for(let j=0; j<=5; j++) {
+            let yPos = (ch-p) - (j/5)*(ch-2*p);
+            ctx.beginPath();
+            ctx.moveTo(p, yPos); ctx.lineTo(cw-p, yPos);
+            ctx.stroke();
+            let labelY = (j/5 * yMax).toFixed(1);
+            ctx.fillText(labelY, p-35, yPos+4);
+        }
+
+        ctx.setLineDash([]);
+        ctx.strokeStyle = "#f8fafc"; 
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(p, p); ctx.lineTo(p, ch-p); ctx.lineTo(cw-p, ch-p);
+        ctx.stroke();
+
+        ctx.fillText("Tinggi Benda (cm)", cw-p-50, ch-p+35);
+        ctx.save();
+        ctx.translate(p-45, p+40);
+        ctx.rotate(-Math.PI/2);
+        ctx.fillText("Jari-jari (cm)", 0, 0);
+        ctx.restore();
+    }
+
+    function updateMathSteps(fText, a, b, sumSq, total) {
+        let displayFunc = fText.replace(/Math\./g, '').replace(/sqrt/g, '√').replace(/\*\*/g, '^').replace(/pow\(x,\s*2\)/g, 'x²');
+        let liter = (total / 1000).toFixed(3);
+        let html = `
+            <strong>Metode Analisis: Kalkulus Integral</strong><br><br>
+            • Fungsi Kelengkungan: f(x) = ${displayFunc}<br>
+            • Tinggi Benda: ${b-a} cm (Batas: ${a} hingga ${b})<br>
+            • Rumus: V = π ∫ [f(x)]² dx<br><br>
+            <strong>HASIL PERHITUNGAN:</strong><br>
+            <span style="font-size: 1.25rem; color: #38bdf8;">${total.toFixed(2)} cm³</span> atau <strong>${liter} Liter</strong>
+        `;
+        document.getElementById('math-steps').innerHTML = html;
+    }
+
+    function exportLaporan() {
+        const area = document.body;
+        html2canvas(area).then(c => {
+            const link = document.createElement('a');
+            link.download = `VoluCalc_Hasil.png`;
+            link.href = c.toDataURL();
+            link.click();
+        });
+    }
+
+    function saveFullProject() {
+        const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = "VoluCalc_3D_App.html";
+        link.click();
+    }
+
+    // LOGIKA KRITIK & SARAN (TERLIHAT)
+    function submitFeedback() {
+        const text = document.getElementById('feedback-text').value;
+        if(!text.trim()) return alert("Tuliskan masukan terlebih dahulu.");
+        
+        let feedbacks = JSON.parse(localStorage.getItem('volucalc_feedback') || '[]');
+        feedbacks.unshift({ 
+            date: new Date().toLocaleDateString('id-ID', { hour: '2-digit', minute: '2-digit' }), 
+            msg: text 
+        });
+        localStorage.setItem('volucalc_feedback', JSON.stringify(feedbacks));
+        
+        document.getElementById('feedback-text').value = '';
+        displayFeedback();
+    }
+
+    function displayFeedback() {
+        const list = document.getElementById('feedback-list');
+        let feedbacks = JSON.parse(localStorage.getItem('volucalc_feedback') || '[]');
+        
+        if(feedbacks.length === 0) {
+            list.innerHTML = `<p style="font-size:0.75rem; color:#64748b; text-align:center;">Belum ada masukan yang tersimpan.</p>`;
+            return;
+        }
+
+        list.innerHTML = feedbacks.map(f => `
+            <div class="feedback-item">
+                <div class="feedback-date">${f.date}</div>
+                <div class="feedback-msg">${f.msg}</div>
+            </div>
+        `).join('');
+    }
+
+    function clearFeedback() {
+        if(confirm("Hapus semua riwayat masukan?")) {
+            localStorage.removeItem('volucalc_feedback');
+            displayFeedback();
+        }
+    }
+
+    window.onload = () => {
+        draw();
+        displayFeedback();
+    };
+</script>
+</body>
+</html>
